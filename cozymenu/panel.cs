@@ -33,11 +33,32 @@ namespace CozyMenu
         GUIStyle _left, _right, _center, _dim;
         float _styled = -1f;
 
+        string _focus;
+        readonly System.Text.StringBuilder _typed = new System.Text.StringBuilder();
+
+        internal bool Typing { get { return _focus != null; } }
+
+        internal void Unfocus()
+        {
+            _focus = null;
+            _typed.Length = 0;
+        }
+
         internal void Feed(Event e)
         {
             if (e.isMouse || e.type == EventType.Repaint) _mouse = e.mousePosition;
             if (e.type == EventType.MouseDown && e.button == 0) { _down = true; _pressed = true; }
             if (e.type == EventType.MouseUp && e.button == 0) _down = false;
+
+            if (_focus == null || e.type != EventType.KeyDown) return;
+            if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) { Unfocus(); return; }
+            if (e.keyCode == KeyCode.Backspace) { _typed.Append('\b'); return; }
+            if (e.keyCode == KeyCode.V && (e.control || e.command))
+            {
+                try { _typed.Append(GUIUtility.systemCopyBuffer ?? ""); } catch { }
+                return;
+            }
+            if (e.character != '\0' && !char.IsControl(e.character)) _typed.Append(e.character);
         }
 
         internal void EndFrame() { _pressed = false; }
@@ -47,6 +68,41 @@ namespace CozyMenu
             _drag = -1;
             _down = false;
             _pressed = false;
+            Unfocus();
+        }
+
+        public string Text(string key, string label, string value, int max)
+        {
+            value = value ?? "";
+            GUI.Label(Row(20), label, _left);
+            var r = Row(24);
+            r.height -= 2 * Scale;
+            bool focused = _focus == key;
+            if (_pressed && _drag == -1)
+            {
+                if (Over(r)) { _focus = key; _typed.Length = 0; focused = true; }
+                else if (focused) { Unfocus(); focused = false; }
+            }
+            if (focused && _typed.Length > 0)
+            {
+                var sb = new System.Text.StringBuilder(value);
+                foreach (char ch in _typed.ToString())
+                {
+                    if (ch == '\b') { if (sb.Length > 0) sb.Length--; }
+                    else if (ch != '\r' && ch != '\n' && sb.Length < max) sb.Append(ch);
+                }
+                _typed.Length = 0;
+                value = sb.ToString();
+            }
+            Fill(r, focused ? Hover : Line);
+            if (focused) Fill(new Rect(r.x, r.yMax - 2 * Scale, r.width, 2 * Scale), Accent);
+            string shown = value;
+            bool caret = focused && ((int)(Time.realtimeSinceStartup * 2f) & 1) == 0;
+            var inner = new Rect(r.x + 6 * Scale, r.y, r.width - 12 * Scale, r.height);
+            while (shown.Length > 0 && _left.CalcSize(new GUIContent(shown + "|")).x > inner.width) shown = shown.Substring(1);
+            GUI.Label(inner, shown + (caret ? "|" : ""), _left);
+            Gap(4f);
+            return value;
         }
 
         internal void Begin()

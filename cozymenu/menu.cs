@@ -3,11 +3,12 @@ using System.Collections;
 using System.Collections.Generic;
 using BepInEx;
 using BepInEx.Configuration;
+using HarmonyLib;
 using UnityEngine;
 
 namespace CozyMenu
 {
-    [BepInPlugin("mephila.cozymenu", "cozymenu", "1.1.0")]
+    [BepInPlugin("mephila.cozymenu", "cozymenu", "1.3.0")]
     public class Menu : BaseUnityPlugin
     {
         class Section
@@ -24,7 +25,9 @@ namespace CozyMenu
         ConfigEntry<float> _y;
 
         Size _size;
-        NameColour _colour;
+        Name _name;
+        LiveTags _tags;
+        LiveChat _chat;
 
         bool _open;
         bool _keyHeld;
@@ -41,10 +44,13 @@ namespace CozyMenu
             _x = Config.Bind("menu", "x", 40f, "window position");
             _y = Config.Bind("menu", "y", 200f, "window position");
             _size = new Size(Config, Logger);
-            _colour = new NameColour(Config);
+            _name = new Name(Config);
+            _tags = new LiveTags();
+            try { _chat = new LiveChat(new Harmony("mephila.cozymenu"), Logger); } catch (Exception e) { Logger.LogError(e); }
             Config.Save();
             Add("size", _size.Draw);
-            Add("name colour", _colour.Draw);
+            Add("name", _name.DrawName);
+            Add("name colour", _name.DrawColour);
             Logger.LogInfo("cozymenu loaded, " + _key.Value + " opens it");
         }
 
@@ -70,7 +76,9 @@ namespace CozyMenu
         void Update()
         {
             try { _size.Update(); } catch (Exception e) { Logger.LogError(e); }
-            try { _colour.Update(); } catch (Exception e) { Logger.LogError(e); }
+            try { _name.Update(); } catch (Exception e) { Logger.LogError(e); }
+            try { _tags.Update(); } catch (Exception e) { Logger.LogError(e); }
+            if (_chat != null) try { _chat.Update(); } catch (Exception e) { Logger.LogError(e); }
             if (_open) Hold();
             else Release();
         }
@@ -79,7 +87,7 @@ namespace CozyMenu
         {
             Release();
             _size.Unsize();
-            _colour.PutBack();
+            _name.PutBack();
             Config.Save();
         }
 
@@ -135,7 +143,11 @@ namespace CozyMenu
                     if (!_keyHeld) Toggle();
                     _keyHeld = true;
                 }
-                else if (e.keyCode == KeyCode.Escape && _open) Toggle();
+                else if (e.keyCode == KeyCode.Escape && _open)
+                {
+                    if (_panel.Typing) _panel.Unfocus();
+                    else Toggle();
+                }
             }
             else if (e.type == EventType.KeyUp && e.keyCode == _key.Value) _keyHeld = false;
 

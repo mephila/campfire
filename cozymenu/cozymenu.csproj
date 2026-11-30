@@ -3,7 +3,7 @@
   <PropertyGroup>
     <AssemblyName>cozymenu</AssemblyName>
     <RootNamespace>CozyMenu</RootNamespace>
-    <Version>1.1.0</Version>
+    <Version>1.3.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
