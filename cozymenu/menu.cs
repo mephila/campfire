@@ -1,15 +1,16 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using BepInEx;
-using BepInEx.Configuration;
-using HarmonyLib;
+using Il2Cpp;
+using MelonLoader;
 using UnityEngine;
+
+[assembly: MelonInfo(typeof(CozyMenu.Menu), "cozymenu", "2.0.0", "mephila")]
+[assembly: MelonGame("Kitbash Games", "Cozy Campfire Club")]
 
 namespace CozyMenu
 {
-    [BepInPlugin("mephila.cozymenu", "cozymenu", "1.3.0")]
-    public class Menu : BaseUnityPlugin
+    public class Menu : MelonMod
     {
         class Section
         {
@@ -20,9 +21,10 @@ namespace CozyMenu
 
         readonly List<Section> _sections = new List<Section>();
 
-        ConfigEntry<KeyCode> _key;
-        ConfigEntry<float> _x;
-        ConfigEntry<float> _y;
+        MelonPreferences_Category _cat;
+        MelonPreferences_Entry<KeyCode> _key;
+        MelonPreferences_Entry<float> _x;
+        MelonPreferences_Entry<float> _y;
 
         Size _size;
         Name _name;
@@ -37,31 +39,25 @@ namespace CozyMenu
 
         readonly Panel _panel = new Panel();
 
-        void Awake()
+        public override void OnInitializeMelon()
         {
-            Config.SaveOnConfigSet = false;
-            _key = Config.Bind("menu", "key", KeyCode.F6, "opens and closes the menu");
-            _x = Config.Bind("menu", "x", 40f, "window position");
-            _y = Config.Bind("menu", "y", 200f, "window position");
-            _size = new Size(Config, Logger);
-            _name = new Name(Config);
+            _cat = MelonPreferences.CreateCategory("cozymenu");
+            _key = _cat.CreateEntry("key", KeyCode.F6, "key", "opens and closes the menu");
+            _x = _cat.CreateEntry("x", 40f, "x", "window position");
+            _y = _cat.CreateEntry("y", 200f, "y", "window position");
+            _size = new Size(_cat);
+            _name = new Name(_cat);
             _tags = new LiveTags();
-            try { _chat = new LiveChat(new Harmony("mephila.cozymenu"), Logger); } catch (Exception e) { Logger.LogError(e); }
-            Config.Save();
+            try { _chat = new LiveChat(HarmonyInstance, LoggerInstance); } catch (Exception e) { LoggerInstance.Error(e); }
             Add("size", _size.Draw);
-            Add("name", _name.DrawName);
-            Add("name colour", _name.DrawColour);
-            Logger.LogInfo("cozymenu loaded, " + _key.Value + " opens it");
+            Add("name", _name.Draw);
+            MelonCoroutines.Start(AfterUpdates());
+            LoggerInstance.Msg("press " + _key.Value.ToString().ToLowerInvariant() + " to open the menu :)");
         }
 
         void Add(string title, Action<Panel> draw)
         {
             _sections.Add(new Section { Title = title, Draw = draw });
-        }
-
-        void Start()
-        {
-            StartCoroutine(AfterUpdates());
         }
 
         IEnumerator AfterUpdates()
@@ -73,22 +69,22 @@ namespace CozyMenu
             }
         }
 
-        void Update()
+        public override void OnUpdate()
         {
-            try { _size.Update(); } catch (Exception e) { Logger.LogError(e); }
-            try { _name.Update(); } catch (Exception e) { Logger.LogError(e); }
-            try { _tags.Update(); } catch (Exception e) { Logger.LogError(e); }
-            if (_chat != null) try { _chat.Update(); } catch (Exception e) { Logger.LogError(e); }
+            try { _size.Update(); } catch (Exception e) { LoggerInstance.Error(e); }
+            try { _name.Update(); } catch (Exception e) { LoggerInstance.Error(e); }
+            try { _tags.Update(); } catch (Exception e) { LoggerInstance.Error(e); }
+            if (_chat != null) try { _chat.Update(); } catch (Exception e) { LoggerInstance.Error(e); }
             if (_open) Hold();
             else Release();
         }
 
-        void OnDestroy()
+        public override void OnApplicationQuit()
         {
             Release();
             _size.Unsize();
             _name.PutBack();
-            Config.Save();
+            _cat.SaveToFile(false);
         }
 
         void Hold()
@@ -98,9 +94,9 @@ namespace CozyMenu
                 try { UIInputDisable.LockInput(); _locked = true; } catch { }
                 try
                 {
-                    if (global::Singleton<InputManager>.InstanceFound())
+                    if (Singleton<InputManager>.InstanceFound())
                     {
-                        global::Singleton<InputManager>.Instance.ForceCursorVisible(true);
+                        Singleton<InputManager>.Instance.ForceCursorVisible(true);
                         _forced = true;
                     }
                 }
@@ -117,8 +113,8 @@ namespace CozyMenu
             if (_forced)
                 try
                 {
-                    if (global::Singleton<InputManager>.InstanceFound())
-                        global::Singleton<InputManager>.Instance.ForceCursorVisible(false);
+                    if (Singleton<InputManager>.InstanceFound())
+                        Singleton<InputManager>.Instance.ForceCursorVisible(false);
                 }
                 catch { }
             _forced = false;
@@ -128,37 +124,39 @@ namespace CozyMenu
         {
             _open = !_open;
             _panel.Reset();
-            if (!_open) Config.Save();
+            if (!_open) _cat.SaveToFile(false);
         }
 
-        void OnGUI()
+        public override void OnGUI()
         {
             var e = Event.current;
             if (e == null) return;
+            var type = e.type;
 
-            if (e.type == EventType.KeyDown && e.keyCode != KeyCode.None)
+            if (type == EventType.KeyDown && e.keyCode != KeyCode.None)
             {
-                if (e.keyCode == _key.Value)
+                var key = e.keyCode;
+                if (key == _key.Value)
                 {
                     if (!_keyHeld) Toggle();
                     _keyHeld = true;
                 }
-                else if (e.keyCode == KeyCode.Escape && _open)
+                else if (key == KeyCode.Escape && _open)
                 {
                     if (_panel.Typing) _panel.Unfocus();
                     else Toggle();
                 }
             }
-            else if (e.type == EventType.KeyUp && e.keyCode == _key.Value) _keyHeld = false;
+            else if (type == EventType.KeyUp && e.keyCode == _key.Value) _keyHeld = false;
 
             _panel.Feed(e);
-            if (e.type != EventType.Repaint) return;
+            if (type != EventType.Repaint) return;
 
             if (_open)
             {
                 GUI.depth = -900;
                 try { Draw(); }
-                catch (Exception ex) { Logger.LogError(ex); Toggle(); }
+                catch (Exception ex) { LoggerInstance.Error(ex); Toggle(); }
             }
             _panel.EndFrame();
         }
@@ -187,7 +185,7 @@ namespace CozyMenu
                 if (p.Header(sec.Title, sec.Folded)) sec.Folded = !sec.Folded;
                 if (sec.Folded) continue;
                 try { sec.Draw(p); }
-                catch (Exception ex) { Logger.LogError(sec.Title + ": " + ex); }
+                catch (Exception ex) { LoggerInstance.Error(sec.Title + ": " + ex); }
                 p.Gap(6f);
             }
 

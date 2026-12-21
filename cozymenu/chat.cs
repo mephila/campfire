@@ -1,7 +1,8 @@
+using System;
 using System.Collections.Generic;
-using System.Reflection;
-using BepInEx.Logging;
 using HarmonyLib;
+using Il2Cpp;
+using MelonLoader;
 using UnityEngine;
 
 namespace CozyMenu
@@ -9,58 +10,38 @@ namespace CozyMenu
     class LiveChat
     {
         const float Every = 0.1f;
-
-        static readonly FieldInfo FText = typeof(ChatPopupEntry).GetField("chatText", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-        static PropertyInfo _text;
+        const string Close = "</noparse>:</color>";
 
         class Line
         {
+            public ChatPopupEntry Entry;
             public PlayerObject From;
-            public string Head;
-            public string Rest;
+            public string First;
             public string Shown;
         }
 
-        static readonly Dictionary<ChatPopupEntry, Line> Lines = new Dictionary<ChatPopupEntry, Line>();
-        static readonly List<ChatPopupEntry> Dead = new List<ChatPopupEntry>();
-        static PlayerObject _from;
+        static readonly Dictionary<IntPtr, Line> Lines = new Dictionary<IntPtr, Line>();
+        static readonly List<IntPtr> Dead = new List<IntPtr>();
         float _next;
 
-        public LiveChat(Harmony harmony, ManualLogSource log)
+        public LiveChat(HarmonyLib.Harmony harmony, MelonLogger.Instance log)
         {
             var display = AccessTools.Method(typeof(ChatManager), "DisplayMessage");
-            var add = AccessTools.Method(typeof(UI.ChatPopup), "AddMessage", new[] { typeof(string), typeof(bool) });
-            if (display == null || add == null || FText == null)
+            if (display == null)
             {
-                log.LogWarning("no ChatManager.DisplayMessage or ChatPopup.AddMessage");
+                log.Warning("no ChatManager.DisplayMessage");
                 return;
             }
-            harmony.Patch(display, prefix: new HarmonyMethod(typeof(LiveChat), nameof(BeforeDisplay)), postfix: new HarmonyMethod(typeof(LiveChat), nameof(AfterDisplay)));
-            harmony.Patch(add, postfix: new HarmonyMethod(typeof(LiveChat), nameof(AfterAdd)));
+            harmony.Patch(display, postfix: new HarmonyMethod(typeof(LiveChat), nameof(AfterDisplay)));
         }
 
-        static void BeforeDisplay(PlayerObject fromPlayer) { _from = fromPlayer; }
-
-        static void AfterDisplay() { _from = null; }
-
-        static void AfterAdd(string message, ChatPopupEntry __result)
+        static void AfterDisplay(ChatManager.ChatSender sender, ChatPopupEntry __result)
         {
-            var from = _from;
-            if (from == null || __result == null || string.IsNullOrEmpty(message)) return;
             try
             {
-                string name = from.PlayerName.ToString();
-                string marker = ">" + name + ":</color>";
-                if (!message.StartsWith("<color=#")) return;
-                int i = message.IndexOf(marker, System.StringComparison.Ordinal);
-                if (i < 0) return;
-                Lines[__result] = new Line
-                {
-                    From = from,
-                    Head = message.Substring(0, i + 1),
-                    Rest = message.Substring(i + marker.Length),
-                    Shown = name
-                };
+                if (sender == null || __result == null || sender.Player == null) return;
+                string name = sender.Player.DisplayName;
+                Lines[__result.Pointer] = new Line { Entry = __result, From = sender.Player, First = name, Shown = name };
             }
             catch { }
         }
@@ -74,28 +55,30 @@ namespace CozyMenu
             Dead.Clear();
             foreach (var kv in Lines)
             {
-                if (kv.Key == null) { Dead.Add(kv.Key); continue; }
                 var line = kv.Value;
-                string name;
                 try
                 {
-                    if (line.From == null || line.From.Object == null) { Dead.Add(kv.Key); continue; }
-                    name = line.From.PlayerName.ToString();
-                }
-                catch { Dead.Add(kv.Key); continue; }
-                if (name == line.Shown) continue;
-                try
-                {
-                    var label = FText.GetValue(kv.Key);
+                    if (line.Entry == null || line.From == null || line.From.Object == null) { Dead.Add(kv.Key); continue; }
+                    var label = line.Entry.chatText;
                     if (label == null) { Dead.Add(kv.Key); continue; }
-                    if (_text == null) _text = label.GetType().GetProperty("text");
-                    if (_text == null) return;
-                    _text.SetValue(label, line.Head + name + ":</color>" + line.Rest, null);
+                    string name = line.From.DisplayName;
+                    string text = label.text ?? "";
+                    string at = Find(text, line.Shown) ?? Find(text, line.First);
+                    if (at == null) continue;
+                    if (at == name) { line.Shown = name; continue; }
+                    int i = text.IndexOf("<noparse>" + at + Close, StringComparison.Ordinal);
+                    label.text = text.Substring(0, i) + "<noparse>" + name + Close + text.Substring(i + 9 + at.Length + Close.Length);
                     line.Shown = name;
                 }
                 catch { Dead.Add(kv.Key); }
             }
             foreach (var d in Dead) Lines.Remove(d);
+        }
+
+        static string Find(string text, string name)
+        {
+            if (string.IsNullOrEmpty(name)) return null;
+            return text.IndexOf("<noparse>" + name + Close, StringComparison.Ordinal) >= 0 ? name : null;
         }
     }
 }

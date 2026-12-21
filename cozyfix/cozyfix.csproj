@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>cozyfix</AssemblyName>
+    <RootNamespace>CozyFix</RootNamespace>
+    <Version>1.0.0</Version>
+    <NeedsInterop>false</NeedsInterop>
+    <DeployDir>$(GameDir)/Plugins</DeployDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="AsmResolver"><HintPath>$(MlDir)/AsmResolver.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="AsmResolver.DotNet"><HintPath>$(MlDir)/AsmResolver.DotNet.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="AsmResolver.PE"><HintPath>$(MlDir)/AsmResolver.PE.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="AsmResolver.PE.File"><HintPath>$(MlDir)/AsmResolver.PE.File.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+</Project>

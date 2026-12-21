@@ -1,57 +1,55 @@
 using System;
-using System.Collections.Generic;
-using System.Reflection;
-using BepInEx;
-using BepInEx.Configuration;
 using HarmonyLib;
+using Il2Cpp;
+using MelonLoader;
 using UnityEngine;
+
+[assembly: MelonInfo(typeof(CozyUnlock.Mod), "cozyunlock", "2.0.0", "mephila")]
+[assembly: MelonGame("Kitbash Games", "Cozy Campfire Club")]
 
 namespace CozyUnlock
 {
-    [BepInPlugin("mephila.cozyunlock", "cozyunlock", "1.0.0")]
-    public class Plugin : BaseUnityPlugin
+    public class Mod : MelonMod
     {
-        ConfigEntry<bool> _fullGame;
-        ConfigEntry<bool> _levels;
-        ConfigEntry<bool> _cosmetics;
-        ConfigEntry<bool> _money;
-        ConfigEntry<int> _amount;
+        MelonPreferences_Entry<bool> _fullGame;
+        MelonPreferences_Entry<bool> _levels;
+        MelonPreferences_Entry<bool> _cosmetics;
+        MelonPreferences_Entry<bool> _money;
+        MelonPreferences_Entry<int> _amount;
 
-        static readonly BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
-        readonly Dictionary<Type, FieldInfo> _flags = new Dictionary<Type, FieldInfo>();
+        static Mod _self;
         float _next;
         int _opened, _unlocked, _owned;
         bool _moneyOk;
 
-        void Awake()
+        public override void OnInitializeMelon()
         {
-            _fullGame = Config.Bind("unlock", "full game items", true, "opens everything marked full game only: cosmetics, species, tools, furniture, attachments, recipes, ingredients and critters");
-            _levels = Config.Bind("unlock", "skip level requirements", true, "unlocks items that normally need a higher level");
-            _cosmetics = Config.Bind("unlock", "own all cosmetics", true, "owns every cosmetic without buying it");
-            _money = Config.Bind("money", "keep money topped up", true, "tops money back up to the amount below");
-            _amount = Config.Bind("money", "amount", 999999999, new ConfigDescription("money to keep", new AcceptableValueRange<int>(0, 999999999)));
             _self = this;
+            var cat = MelonPreferences.CreateCategory("cozyunlock");
+            _fullGame = cat.CreateEntry("full_game_items", true, "full game items", "opens everything marked full game only: cosmetics, species, tools, furniture, attachments, recipes, ingredients and critters");
+            _levels = cat.CreateEntry("skip_level_requirements", true, "skip level requirements", "unlocks items that normally need a higher level");
+            _cosmetics = cat.CreateEntry("own_all_cosmetics", true, "own all cosmetics", "owns every cosmetic without buying it");
+            _money = cat.CreateEntry("keep_money_topped_up", true, "keep money topped up", "tops money back up to the amount below");
+            _amount = cat.CreateEntry("money_amount", 999999999, "money amount", "money to keep");
             try
             {
                 var load = AccessTools.Method(typeof(CosmeticsHandler.SaveData), "Load");
-                if (load == null) Logger.LogWarning("no CosmeticsHandler.SaveData.Load");
-                else new Harmony("mephila.cozyunlock").Patch(load, prefix: new HarmonyMethod(typeof(Plugin), nameof(BeforeCosmeticsLoad)));
+                if (load == null) LoggerInstance.Warning("no CosmeticsHandler.SaveData.Load");
+                else HarmonyInstance.Patch(load, prefix: new HarmonyMethod(typeof(Mod), nameof(BeforeCosmeticsLoad)));
             }
-            catch (Exception e) { Logger.LogError(e); }
-            Logger.LogInfo("cozyunlock loaded");
+            catch (Exception e) { LoggerInstance.Error(e); }
+            LoggerInstance.Msg("cozyunlock loaded");
         }
-
-        static Plugin _self;
 
         static void BeforeCosmeticsLoad()
         {
             if (_self == null) return;
-            _self.Logger.LogInfo("cosmetics save loading, unlocking first");
+            _self.LoggerInstance.Msg("cosmetics save loading, unlocking first");
             try { _self.Apply(); }
-            catch (Exception e) { _self.Logger.LogError(e); }
+            catch (Exception e) { _self.LoggerInstance.Error(e); }
         }
 
-        void Update()
+        public override void OnUpdate()
         {
             float now = Time.realtimeSinceStartup;
             if (now < _next) return;
@@ -59,7 +57,7 @@ namespace CozyUnlock
             try { Apply(); }
             catch (Exception e)
             {
-                Logger.LogError(e);
+                LoggerInstance.Error(e);
                 _next = now + 10f;
             }
         }
@@ -67,88 +65,101 @@ namespace CozyUnlock
         void Apply()
         {
             int opened = 0, unlocked = 0, owned = 0;
+            bool full = _fullGame.Value, levels = _levels.Value;
 
-            foreach (var d in All<CosmeticDatabase, CosmeticData>())
-            {
-                if (_fullGame.Value) opened += Open(d);
-                if (_levels.Value && !d.IsUnlockFlagSet) { d.UnlockMe(); unlocked++; }
-                if (_cosmetics.Value && !d.IsOwned) { d.IsOwned = true; owned++; }
-            }
-            foreach (var d in All<ToolDatabase, ToolData>())
-            {
-                if (_fullGame.Value) opened += Open(d);
-                if (_levels.Value && !d.IsUnlockFlagSet) { d.UnlockMe(); unlocked++; }
-            }
-            foreach (var d in All<RecipeDatabase, RecipeData>())
-            {
-                if (_fullGame.Value) opened += Open(d);
-                if (_levels.Value && !d.IsUnlockFlagSet) { d.UnlockMe(false); unlocked++; }
-            }
-            foreach (var d in All<FurnitureDatabase, FurnitureData>())
-            {
-                if (_fullGame.Value) opened += Open(d);
-                if (_levels.Value && !d.IsUnlockFlagSet) { d.UnlockMe(); unlocked++; }
-            }
-            foreach (var d in All<FurnitureAttachmentDatabase, FurnitureAttachmentData>())
-            {
-                if (_fullGame.Value) opened += Open(d);
-                if (_levels.Value && !d.IsUnlockFlagSet) { d.UnlockMe(); unlocked++; }
-            }
-            foreach (var d in All<IngredientDatabase, IngredientData>())
-            {
-                if (_fullGame.Value) opened += Open(d);
-                if (_levels.Value && !d.IsUnlockFlagSet) { d.UnlockMe(); unlocked++; }
-            }
-            foreach (var d in All<CritterDatabase, CritterData>())
-                if (_fullGame.Value) opened += Open(d);
+            var cosmetics = BaseDataManager<CosmeticDatabase, CosmeticData>.Instance;
+            if (cosmetics != null && cosmetics.DatabaseList != null)
+                for (int i = 0; i < cosmetics.DatabaseList.Count; i++)
+                {
+                    var d = cosmetics.DatabaseList[i];
+                    if (d == null) continue;
+                    if (full && d.FullGameOnly) { d.FullGameOnly = false; opened++; }
+                    if (levels && !d.IsUnlockFlagSet) { d.UnlockMe(); unlocked++; }
+                    if (_cosmetics.Value && !d.IsOwned) { d.IsOwned = true; owned++; }
+                }
+
+            var tools = BaseDataManager<ToolDatabase, ToolData>.Instance;
+            if (tools != null && tools.DatabaseList != null)
+                for (int i = 0; i < tools.DatabaseList.Count; i++)
+                {
+                    var d = tools.DatabaseList[i];
+                    if (d == null) continue;
+                    if (full && d.FullGameOnly) { d.FullGameOnly = false; opened++; }
+                    if (levels && !d.IsUnlockFlagSet) { d.UnlockMe(); unlocked++; }
+                }
+
+            var recipes = BaseDataManager<RecipeDatabase, RecipeData>.Instance;
+            if (recipes != null && recipes.DatabaseList != null)
+                for (int i = 0; i < recipes.DatabaseList.Count; i++)
+                {
+                    var d = recipes.DatabaseList[i];
+                    if (d == null) continue;
+                    if (full && d.FullGameOnly) { d.FullGameOnly = false; opened++; }
+                    if (levels && !d.IsUnlockFlagSet) { d.UnlockMe(false); unlocked++; }
+                }
+
+            var furniture = BaseDataManager<FurnitureDatabase, FurnitureData>.Instance;
+            if (furniture != null && furniture.DatabaseList != null)
+                for (int i = 0; i < furniture.DatabaseList.Count; i++)
+                {
+                    var d = furniture.DatabaseList[i];
+                    if (d == null) continue;
+                    if (full && d.FullGameOnly) { d.FullGameOnly = false; opened++; }
+                    if (levels && !d.IsUnlockFlagSet) { d.UnlockMe(); unlocked++; }
+                }
+
+            var attachments = BaseDataManager<FurnitureAttachmentDatabase, FurnitureAttachmentData>.Instance;
+            if (attachments != null && attachments.DatabaseList != null)
+                for (int i = 0; i < attachments.DatabaseList.Count; i++)
+                {
+                    var d = attachments.DatabaseList[i];
+                    if (d == null) continue;
+                    if (full && d.FullGameOnly) { d.FullGameOnly = false; opened++; }
+                    if (levels && !d.IsUnlockFlagSet) { d.UnlockMe(); unlocked++; }
+                }
+
+            var ingredients = BaseDataManager<IngredientDatabase, IngredientData>.Instance;
+            if (ingredients != null && ingredients.DatabaseList != null)
+                for (int i = 0; i < ingredients.DatabaseList.Count; i++)
+                {
+                    var d = ingredients.DatabaseList[i];
+                    if (d == null) continue;
+                    if (full && d.FullGameOnly) { d.FullGameOnly = false; opened++; }
+                    if (levels && !d.IsUnlockFlagSet) { d.UnlockMe(); unlocked++; }
+                }
+
+            var critters = BaseDataManager<CritterDatabase, CritterData>.Instance;
+            if (full && critters != null && critters.DatabaseList != null)
+                for (int i = 0; i < critters.DatabaseList.Count; i++)
+                {
+                    var d = critters.DatabaseList[i];
+                    if (d != null && d.FullGameOnly) { d.FullGameOnly = false; opened++; }
+                }
 
             if (opened > 0 || unlocked > 0 || owned > 0)
             {
                 _opened += opened;
                 _unlocked += unlocked;
                 _owned += owned;
-                Logger.LogInfo("opened " + opened + " full game items, unlocked " + unlocked + " level locked items, owned " + owned + " cosmetics (totals " + _opened + ", " + _unlocked + ", " + _owned + ")");
+                LoggerInstance.Msg("opened " + opened + " full game items, unlocked " + unlocked + " level locked items, owned " + owned + " cosmetics (totals " + _opened + ", " + _unlocked + ", " + _owned + ")");
             }
 
             if (_money.Value) TopUp();
         }
 
-        int Open(BaseData d)
-        {
-            var t = d.GetType();
-            FieldInfo f;
-            if (!_flags.TryGetValue(t, out f))
-            {
-                f = t.GetField("FullGameOnly", Any);
-                _flags[t] = f;
-                if (f == null) Logger.LogWarning("no FullGameOnly on " + t.Name + "");
-            }
-            if (f == null || !(bool)f.GetValue(d)) return 0;
-            f.SetValue(d, false);
-            return 1;
-        }
-
         void TopUp()
         {
-            if (!global::Singleton<PlayerInventory>.InstanceFound()) return;
-            var inv = global::Singleton<PlayerInventory>.Instance;
+            if (!Singleton<PlayerInventory>.InstanceFound()) return;
+            var inv = Singleton<PlayerInventory>.Instance;
             if (inv == null) return;
             int want = Mathf.Clamp(_amount.Value, 0, 999999999);
             int have = inv.Currency;
             if (have < want)
             {
                 inv.AddCurrency(want - have);
-                if (!_moneyOk) Logger.LogInfo("money topped up to " + inv.Currency);
+                if (!_moneyOk) LoggerInstance.Msg("money topped up to " + inv.Currency);
                 _moneyOk = true;
             }
-        }
-
-        static IEnumerable<E> All<D, E>() where D : BaseDataManager<D, E> where E : BaseData
-        {
-            var db = BaseDataManager<D, E>.Instance;
-            if (db == null || db.DatabaseList == null) yield break;
-            foreach (var e in db.DatabaseList)
-                if (e != null) yield return e;
         }
     }
 }

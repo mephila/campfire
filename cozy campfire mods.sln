@@ -7,6 +7,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "cozyunlock", "cozyunlock\co
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "cozymenu", "cozymenu\cozymenu.csproj", "{2297052B-15BF-4989-95A2-15727BDD6377}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "cozyfix", "cozyfix\cozyfix.csproj", "{9FAAAA3E-E077-41B2-99DF-8611F4F66865}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -24,5 +26,9 @@ Global
 		{2297052B-15BF-4989-95A2-15727BDD6377}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{2297052B-15BF-4989-95A2-15727BDD6377}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{2297052B-15BF-4989-95A2-15727BDD6377}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9FAAAA3E-E077-41B2-99DF-8611F4F66865}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9FAAAA3E-E077-41B2-99DF-8611F4F66865}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9FAAAA3E-E077-41B2-99DF-8611F4F66865}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9FAAAA3E-E077-41B2-99DF-8611F4F66865}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

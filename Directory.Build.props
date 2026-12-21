@@ -1,40 +1,42 @@
 <Project>
 
   <PropertyGroup>
-    <TargetFramework>net472</TargetFramework>
+    <TargetFramework>net6.0</TargetFramework>
     <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <DebugType>none</DebugType>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
-    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
-    <NoWarn>$(NoWarn);MSB3277</NoWarn>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <NoWarn>$(NoWarn);MSB3277;NETSDK1138;CS0618</NoWarn>
     <Authors>mephila</Authors>
-    <RestoreAdditionalProjectSources>https://nuget.bepinex.dev/v3/index.json</RestoreAdditionalProjectSources>
     <GameDir Condition="'$(GameDir)' == ''">$(COZY_CAMPFIRE_GAME_DIR)</GameDir>
     <GameDir Condition="'$(GameDir)' == '' And '$(OS)' == 'Windows_NT'">C:\Program Files (x86)\Steam\steamapps\common\Cozy Campfire Club Demo</GameDir>
     <GameDir Condition="'$(GameDir)' == ''">$(HOME)/.local/share/Steam/steamapps/common/Cozy Campfire Club Demo</GameDir>
-    <ManagedDir>$(GameDir)/Cozy Campfire Club_Data/Managed</ManagedDir>
-    <PluginsDir>$(GameDir)/BepInEx/plugins</PluginsDir>
+    <MlDir>$(GameDir)/MelonLoader/net6</MlDir>
+    <InteropDir>$(GameDir)/MelonLoader/Il2CppAssemblies</InteropDir>
+    <ModsDir>$(GameDir)/Mods</ModsDir>
+    <DeployDir Condition="'$(DeployDir)' == ''">$(ModsDir)</DeployDir>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
-    <PackageReference Include="BepInEx.Core" Version="5.4.21" PrivateAssets="all" />
+    <Reference Include="MelonLoader"><HintPath>$(MlDir)/MelonLoader.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(MlDir)/0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Il2CppInterop.Runtime"><HintPath>$(MlDir)/Il2CppInterop.Runtime.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Il2CppInterop.Common"><HintPath>$(MlDir)/Il2CppInterop.Common.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="$(InteropDir)/*.dll" Condition="'$(NeedsInterop)' != 'false'"><Private>false</Private></Reference>
   </ItemGroup>
 
-  <ItemGroup>
-    <Reference Include="Assembly-CSharp"><HintPath>$(ManagedDir)/Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="UnityEngine"><HintPath>$(ManagedDir)/UnityEngine.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="UnityEngine.CoreModule"><HintPath>$(ManagedDir)/UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
-  </ItemGroup>
-
-  <Target Name="CheckGame" BeforeTargets="ResolveAssemblyReferences" Condition="!Exists('$(ManagedDir)/Assembly-CSharp.dll')">
-    <Error Text="cant find the game at $(GameDir). set COZY_CAMPFIRE_GAME_DIR to the Cozy Campfire Club Demo folder, or build with -p:GameDir=..." />
+  <Target Name="CheckGame" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(MlDir)/MelonLoader.dll')" Text="no MelonLoader at $(GameDir). install MelonLoader 0.7 into the game, set COZY_CAMPFIRE_GAME_DIR to the Cozy Campfire Club Demo folder, or build with -p:GameDir=..." />
+    <Error Condition="'$(NeedsInterop)' != 'false' And !Exists('$(InteropDir)/Assembly-CSharp.dll')" Text="no $(InteropDir)/Assembly-CSharp.dll. launch the game once with MelonLoader and cozyfix to generate it" />
   </Target>
 
-  <Target Name="CopyToGame" AfterTargets="Build" Condition="'$(CopyToGame)' != 'false' And Exists('$(PluginsDir)')">
-    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(PluginsDir)" />
-    <Message Importance="high" Text="copied $(TargetFileName) to $(PluginsDir)" />
+  <Target Name="CopyToGame" AfterTargets="Build" Condition="'$(CopyToGame)' != 'false' And Exists('$(DeployDir)')">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(DeployDir)" />
+    <Message Importance="high" Text="copied $(TargetFileName) to $(DeployDir)" />
   </Target>
 
 </Project>

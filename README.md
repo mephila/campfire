@@ -1,22 +1,25 @@
 # meph's cozy campfire club mod repo
 
-bepinex mods for the cozy campfire club demo.
+### please read! new versions mods now use melonloader 0.7!
+melonloader mods for the cozy campfire club demo.
 
 | mod | desc |
 |---|---|
+| [cozyfix](cozyfix) | lets melonloader set itself up for this game - please put it in `Plugins`! |
 | [cozyunlock](cozyunlock) | unlocks all game items, skips level requirements, owns every cosmetic, keeps money maxed |
-| [cozymenu](cozymenu) | F6 menu: change your size and colour your name |
+| [cozymenu](cozymenu) | F6 menu: player size and animated name |
 
 
-every mod here needs bepinex 5.
+every mod here needs melonloader 0.7.
 
-1. download [bepinex 5](https://github.com/BepInEx/BepInEx/releases) (latest 5.4.x) and unzip it into the game folder. make sure you run the game once to create bepinex's folders
-2. put the mod dlls from the releases page in `BepInEx/plugins`
-3. good job
+1. download the [melonloader installer](https://github.com/LavaGang/MelonLoader/releases) (latest 0.7.x), pick `Cozy Campfire Club.exe` and install
+2. from the releases page, put `cozyfix.dll` in `Plugins` and the other dlls in `Mods`
+3. run the game. the first start takes a minute or two while melonloader sets itself up
+4. good job
 
 i'll add build directions later i kinda made this hastily
 
-## license
+### license
 
 copyright (c) 2026 mephila
 
