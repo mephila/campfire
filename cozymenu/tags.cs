@@ -1,5 +1,3 @@
-using Il2Cpp;
-
 namespace CozyMenu
 {
     class LiveTags

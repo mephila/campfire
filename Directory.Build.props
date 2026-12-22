@@ -12,26 +12,52 @@
     <CheckEolTargetFramework>false</CheckEolTargetFramework>
     <NoWarn>$(NoWarn);MSB3277;NETSDK1138;CS0618</NoWarn>
     <Authors>mephila</Authors>
+    <Configurations>Debug;Release;BepInEx</Configurations>
     <GameDir Condition="'$(GameDir)' == ''">$(COZY_CAMPFIRE_GAME_DIR)</GameDir>
     <GameDir Condition="'$(GameDir)' == '' And '$(OS)' == 'Windows_NT'">C:\Program Files (x86)\Steam\steamapps\common\Cozy Campfire Club Demo</GameDir>
     <GameDir Condition="'$(GameDir)' == ''">$(HOME)/.local/share/Steam/steamapps/common/Cozy Campfire Club Demo</GameDir>
-    <MlDir>$(GameDir)/MelonLoader/net6</MlDir>
-    <InteropDir>$(GameDir)/MelonLoader/Il2CppAssemblies</InteropDir>
-    <ModsDir>$(GameDir)/Mods</ModsDir>
-    <DeployDir Condition="'$(DeployDir)' == ''">$(ModsDir)</DeployDir>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' != 'BepInEx'">
+    <Loader>melonloader</Loader>
+    <OtherLoader>bepinex</OtherLoader>
+    <CoreDir Condition="'$(CoreDir)' == ''">$(GameDir)/MelonLoader/net6</CoreDir>
+    <InteropDir Condition="'$(InteropDir)' == ''">$(GameDir)/MelonLoader/Il2CppAssemblies</InteropDir>
+    <DeployDir Condition="'$(DeployDir)' == ''">$(GameDir)/Mods</DeployDir>
+    <CoreFile>MelonLoader.dll</CoreFile>
+    <InteropHelp>launch the game once with MelonLoader and cozyfix to generate it</InteropHelp>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'BepInEx'">
+    <Loader>bepinex</Loader>
+    <OtherLoader>melonloader</OtherLoader>
+    <Optimize>true</Optimize>
+    <CoreDir Condition="'$(CoreDir)' == ''">$(GameDir)/BepInEx/core</CoreDir>
+    <InteropDir Condition="'$(InteropDir)' == ''">$(GameDir)/BepInEx/interop</InteropDir>
+    <DeployDir Condition="'$(DeployDir)' == ''">$(GameDir)/BepInEx/plugins</DeployDir>
+    <CoreFile>BepInEx.Unity.IL2CPP.dll</CoreFile>
+    <InteropHelp>launch the game once with BepInEx 6 to generate it</InteropHelp>
   </PropertyGroup>
 
   <ItemGroup>
-    <Reference Include="MelonLoader"><HintPath>$(MlDir)/MelonLoader.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="0Harmony"><HintPath>$(MlDir)/0Harmony.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="Il2CppInterop.Runtime"><HintPath>$(MlDir)/Il2CppInterop.Runtime.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="Il2CppInterop.Common"><HintPath>$(MlDir)/Il2CppInterop.Common.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(CoreDir)/0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Il2CppInterop.Runtime"><HintPath>$(CoreDir)/Il2CppInterop.Runtime.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Il2CppInterop.Common"><HintPath>$(CoreDir)/Il2CppInterop.Common.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="$(InteropDir)/*.dll" Condition="'$(NeedsInterop)' != 'false'"><Private>false</Private></Reference>
   </ItemGroup>
 
+  <ItemGroup Condition="'$(Loader)' == 'melonloader'">
+    <Reference Include="MelonLoader"><HintPath>$(CoreDir)/MelonLoader.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(Loader)' == 'bepinex'">
+    <Reference Include="BepInEx.Core"><HintPath>$(CoreDir)/BepInEx.Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="BepInEx.Unity.IL2CPP"><HintPath>$(CoreDir)/BepInEx.Unity.IL2CPP.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
   <Target Name="CheckGame" BeforeTargets="ResolveAssemblyReferences">
-    <Error Condition="!Exists('$(MlDir)/MelonLoader.dll')" Text="no MelonLoader at $(GameDir). install MelonLoader 0.7 into the game, set COZY_CAMPFIRE_GAME_DIR to the Cozy Campfire Club Demo folder, or build with -p:GameDir=..." />
-    <Error Condition="'$(NeedsInterop)' != 'false' And !Exists('$(InteropDir)/Assembly-CSharp.dll')" Text="no $(InteropDir)/Assembly-CSharp.dll. launch the game once with MelonLoader and cozyfix to generate it" />
+    <Error Condition="!Exists('$(CoreDir)/$(CoreFile)')" Text="no $(CoreDir)/$(CoreFile). install the mod loader into the game, set COZY_CAMPFIRE_GAME_DIR to the Cozy Campfire Club Demo folder, or build with -p:GameDir=..." />
+    <Error Condition="'$(NeedsInterop)' != 'false' And !Exists('$(InteropDir)/Assembly-CSharp.dll')" Text="no $(InteropDir)/Assembly-CSharp.dll. $(InteropHelp)" />
   </Target>
 
   <Target Name="CopyToGame" AfterTargets="Build" Condition="'$(CopyToGame)' != 'false' And Exists('$(DeployDir)')">

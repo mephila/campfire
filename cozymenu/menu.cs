@@ -1,16 +1,12 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using Il2Cpp;
-using MelonLoader;
+using Cozy;
 using UnityEngine;
-
-[assembly: MelonInfo(typeof(CozyMenu.Menu), "cozymenu", "2.0.0", "mephila")]
-[assembly: MelonGame("Kitbash Games", "Cozy Campfire Club")]
 
 namespace CozyMenu
 {
-    public class Menu : MelonMod
+    class Menu
     {
         class Section
         {
@@ -21,10 +17,11 @@ namespace CozyMenu
 
         readonly List<Section> _sections = new List<Section>();
 
-        MelonPreferences_Category _cat;
-        MelonPreferences_Entry<KeyCode> _key;
-        MelonPreferences_Entry<float> _x;
-        MelonPreferences_Entry<float> _y;
+        readonly SettingsFile _cat;
+        readonly Log _log;
+        readonly Setting<KeyCode> _key;
+        readonly Setting<float> _x;
+        readonly Setting<float> _y;
 
         Size _size;
         Name _name;
@@ -39,20 +36,20 @@ namespace CozyMenu
 
         readonly Panel _panel = new Panel();
 
-        public override void OnInitializeMelon()
+        public Menu(SettingsFile cat, Log log, HarmonyLib.Harmony harmony)
         {
-            _cat = MelonPreferences.CreateCategory("cozymenu");
-            _key = _cat.CreateEntry("key", KeyCode.F6, "key", "opens and closes the menu");
-            _x = _cat.CreateEntry("x", 40f, "x", "window position");
-            _y = _cat.CreateEntry("y", 200f, "y", "window position");
+            _cat = cat;
+            _log = log;
+            _key = _cat.Add("key", KeyCode.F6, "key", "opens and closes the menu");
+            _x = _cat.Add("x", 40f, "x", "window position");
+            _y = _cat.Add("y", 200f, "y", "window position");
             _size = new Size(_cat);
             _name = new Name(_cat);
             _tags = new LiveTags();
-            try { _chat = new LiveChat(HarmonyInstance, LoggerInstance); } catch (Exception e) { LoggerInstance.Error(e); }
+            try { _chat = new LiveChat(harmony, log); } catch (Exception e) { _log.Error(e); }
             Add("size", _size.Draw);
             Add("name", _name.Draw);
-            MelonCoroutines.Start(AfterUpdates());
-            LoggerInstance.Msg("press " + _key.Value.ToString().ToLowerInvariant() + " to open the menu :)");
+            _log.Msg("press " + _key.Value.ToString().ToLowerInvariant() + " to open the menu :)");
         }
 
         void Add(string title, Action<Panel> draw)
@@ -60,7 +57,7 @@ namespace CozyMenu
             _sections.Add(new Section { Title = title, Draw = draw });
         }
 
-        IEnumerator AfterUpdates()
+        public IEnumerator AfterUpdates()
         {
             while (true)
             {
@@ -69,22 +66,22 @@ namespace CozyMenu
             }
         }
 
-        public override void OnUpdate()
+        public void Update()
         {
-            try { _size.Update(); } catch (Exception e) { LoggerInstance.Error(e); }
-            try { _name.Update(); } catch (Exception e) { LoggerInstance.Error(e); }
-            try { _tags.Update(); } catch (Exception e) { LoggerInstance.Error(e); }
-            if (_chat != null) try { _chat.Update(); } catch (Exception e) { LoggerInstance.Error(e); }
+            try { _size.Update(); } catch (Exception e) { _log.Error(e); }
+            try { _name.Update(); } catch (Exception e) { _log.Error(e); }
+            try { _tags.Update(); } catch (Exception e) { _log.Error(e); }
+            if (_chat != null) try { _chat.Update(); } catch (Exception e) { _log.Error(e); }
             if (_open) Hold();
             else Release();
         }
 
-        public override void OnApplicationQuit()
+        public void Quit()
         {
             Release();
             _size.Unsize();
             _name.PutBack();
-            _cat.SaveToFile(false);
+            _cat.Save();
         }
 
         void Hold()
@@ -124,10 +121,10 @@ namespace CozyMenu
         {
             _open = !_open;
             _panel.Reset();
-            if (!_open) _cat.SaveToFile(false);
+            if (!_open) _cat.Save();
         }
 
-        public override void OnGUI()
+        public void Gui()
         {
             var e = Event.current;
             if (e == null) return;
@@ -156,7 +153,7 @@ namespace CozyMenu
             {
                 GUI.depth = -900;
                 try { Draw(); }
-                catch (Exception ex) { LoggerInstance.Error(ex); Toggle(); }
+                catch (Exception ex) { _log.Error(ex); Toggle(); }
             }
             _panel.EndFrame();
         }
@@ -185,7 +182,7 @@ namespace CozyMenu
                 if (p.Header(sec.Title, sec.Folded)) sec.Folded = !sec.Folded;
                 if (sec.Folded) continue;
                 try { sec.Draw(p); }
-                catch (Exception ex) { LoggerInstance.Error(sec.Title + ": " + ex); }
+                catch (Exception ex) { _log.Error(sec.Title + ": " + ex); }
                 p.Gap(6f);
             }
 

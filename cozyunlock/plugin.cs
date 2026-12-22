@@ -1,55 +1,52 @@
 using System;
+using Cozy;
 using HarmonyLib;
-using Il2Cpp;
-using MelonLoader;
 using UnityEngine;
-
-[assembly: MelonInfo(typeof(CozyUnlock.Mod), "cozyunlock", "2.0.0", "mephila")]
-[assembly: MelonGame("Kitbash Games", "Cozy Campfire Club")]
 
 namespace CozyUnlock
 {
-    public class Mod : MelonMod
+    class Unlock
     {
-        MelonPreferences_Entry<bool> _fullGame;
-        MelonPreferences_Entry<bool> _levels;
-        MelonPreferences_Entry<bool> _cosmetics;
-        MelonPreferences_Entry<bool> _money;
-        MelonPreferences_Entry<int> _amount;
+        readonly Setting<bool> _fullGame;
+        readonly Setting<bool> _levels;
+        readonly Setting<bool> _cosmetics;
+        readonly Setting<bool> _money;
+        readonly Setting<int> _amount;
 
-        static Mod _self;
+        readonly Log _log;
+        static Unlock _self;
         float _next;
         int _opened, _unlocked, _owned;
         bool _moneyOk;
 
-        public override void OnInitializeMelon()
+        public Unlock(SettingsFile cat, Log log, HarmonyLib.Harmony harmony)
         {
             _self = this;
-            var cat = MelonPreferences.CreateCategory("cozyunlock");
-            _fullGame = cat.CreateEntry("full_game_items", true, "full game items", "opens everything marked full game only: cosmetics, species, tools, furniture, attachments, recipes, ingredients and critters");
-            _levels = cat.CreateEntry("skip_level_requirements", true, "skip level requirements", "unlocks items that normally need a higher level");
-            _cosmetics = cat.CreateEntry("own_all_cosmetics", true, "own all cosmetics", "owns every cosmetic without buying it");
-            _money = cat.CreateEntry("keep_money_topped_up", true, "keep money topped up", "tops money back up to the amount below");
-            _amount = cat.CreateEntry("money_amount", 999999999, "money amount", "money to keep");
+            _log = log;
+            _fullGame = cat.Add("full_game_items", true, "full game items", "opens everything marked full game only: cosmetics, species, tools, furniture, attachments, recipes, ingredients and critters");
+            _levels = cat.Add("skip_level_requirements", true, "skip level requirements", "unlocks items that normally need a higher level");
+            _cosmetics = cat.Add("own_all_cosmetics", true, "own all cosmetics", "owns every cosmetic without buying it");
+            _money = cat.Add("keep_money_topped_up", true, "keep money topped up", "tops money back up to the amount below");
+            _amount = cat.Add("money_amount", 999999999, "money amount", "money to keep");
             try
             {
                 var load = AccessTools.Method(typeof(CosmeticsHandler.SaveData), "Load");
-                if (load == null) LoggerInstance.Warning("no CosmeticsHandler.SaveData.Load");
-                else HarmonyInstance.Patch(load, prefix: new HarmonyMethod(typeof(Mod), nameof(BeforeCosmeticsLoad)));
+                if (load == null) _log.Warning("no CosmeticsHandler.SaveData.Load");
+                else harmony.Patch(load, prefix: new HarmonyMethod(typeof(Unlock), nameof(BeforeCosmeticsLoad)));
             }
-            catch (Exception e) { LoggerInstance.Error(e); }
-            LoggerInstance.Msg("cozyunlock loaded");
+            catch (Exception e) { _log.Error(e); }
+            _log.Msg("cozyunlock loaded");
         }
 
         static void BeforeCosmeticsLoad()
         {
             if (_self == null) return;
-            _self.LoggerInstance.Msg("cosmetics save loading, unlocking first");
+            _self._log.Msg("cosmetics save loading, unlocking first");
             try { _self.Apply(); }
-            catch (Exception e) { _self.LoggerInstance.Error(e); }
+            catch (Exception e) { _self._log.Error(e); }
         }
 
-        public override void OnUpdate()
+        public void Update()
         {
             float now = Time.realtimeSinceStartup;
             if (now < _next) return;
@@ -57,7 +54,7 @@ namespace CozyUnlock
             try { Apply(); }
             catch (Exception e)
             {
-                LoggerInstance.Error(e);
+                _log.Error(e);
                 _next = now + 10f;
             }
         }
@@ -141,7 +138,7 @@ namespace CozyUnlock
                 _opened += opened;
                 _unlocked += unlocked;
                 _owned += owned;
-                LoggerInstance.Msg("opened " + opened + " full game items, unlocked " + unlocked + " level locked items, owned " + owned + " cosmetics (totals " + _opened + ", " + _unlocked + ", " + _owned + ")");
+                _log.Msg("opened " + opened + " full game items, unlocked " + unlocked + " level locked items, owned " + owned + " cosmetics (totals " + _opened + ", " + _unlocked + ", " + _owned + ")");
             }
 
             if (_money.Value) TopUp();
@@ -157,7 +154,7 @@ namespace CozyUnlock
             if (have < want)
             {
                 inv.AddCurrency(want - have);
-                if (!_moneyOk) LoggerInstance.Msg("money topped up to " + inv.Currency);
+                if (!_moneyOk) _log.Msg("money topped up to " + inv.Currency);
                 _moneyOk = true;
             }
         }

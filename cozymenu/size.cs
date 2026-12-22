@@ -1,6 +1,5 @@
 using System.Collections.Generic;
-using Il2Cpp;
-using MelonLoader;
+using Cozy;
 using UnityEngine;
 
 namespace CozyMenu
@@ -12,18 +11,18 @@ namespace CozyMenu
         static readonly float[] Presets = { 0.25f, 0.5f, 1f, 2f, 5f, 10f };
         static readonly string[] PresetLabels = { "0.25x", "0.5x", "1x", "2x", "5x", "10x" };
 
-        readonly MelonPreferences_Entry<bool> _on;
-        readonly MelonPreferences_Entry<float> _size;
-        readonly MelonPreferences_Entry<float> _anim;
+        readonly Setting<bool> _on;
+        readonly Setting<float> _size;
+        readonly Setting<float> _anim;
 
         PlayerCharacterStatusEffects _sized;
         readonly Dictionary<System.IntPtr, float> _wrote = new Dictionary<System.IntPtr, float>();
 
-        public Size(MelonPreferences_Category cat)
+        public Size(SettingsFile cat)
         {
-            _on = cat.CreateEntry("custom_size", false, "custom size", "uses the size below");
-            _size = cat.CreateEntry("size", 3f, "size", "player size");
-            _anim = cat.CreateEntry("keep_animation_speed", 1f, "keep animation speed", "scales walk animations with size");
+            _on = cat.Add("custom_size", false, "custom size", "uses the size below");
+            _size = cat.Add("size", 3f, "size", "player size");
+            _anim = cat.Add("keep_animation_speed", 1f, "keep animation speed", "scales walk animations with size");
         }
 
         public void Draw(Panel p)

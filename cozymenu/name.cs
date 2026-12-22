@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
-using Il2Cpp;
-using MelonLoader;
+using Cozy;
 using UnityEngine;
 
 namespace CozyMenu
@@ -19,12 +18,12 @@ namespace CozyMenu
         const int Typing = 0, Middle = 1;
         static readonly string[] Animations = { "typing", "open from middle" };
 
-        readonly MelonPreferences_Entry<string> _text;
-        readonly MelonPreferences_Entry<bool> _animated;
-        readonly MelonPreferences_Entry<int> _animation;
-        readonly MelonPreferences_Entry<float> _step;
-        readonly MelonPreferences_Entry<float> _hold;
-        readonly MelonPreferences_Entry<bool> _plainJoin;
+        readonly Setting<string> _text;
+        readonly Setting<bool> _animated;
+        readonly Setting<int> _animation;
+        readonly Setting<float> _step;
+        readonly Setting<float> _hold;
+        readonly Setting<bool> _plainJoin;
 
         PlayerObject _seen;
         string _original;
@@ -40,14 +39,14 @@ namespace CozyMenu
         int _animLive = -1;
         float _cycleStart;
 
-        public Name(MelonPreferences_Category cat)
+        public Name(SettingsFile cat)
         {
-            _text = cat.CreateEntry("name", "", "name", "shown name, empty uses the steam name");
-            _animated = cat.CreateEntry("animated_name", false, "animated name", "animates the name");
-            _animation = cat.CreateEntry("animation", 0, "animation", "0 typing, 1 open from middle");
-            _step = cat.CreateEntry("letter_every", 0.18f, "letter every", "seconds per animation step");
-            _hold = cat.CreateEntry("hold_whole_word", 2.5f, "hold whole word", "seconds the whole name stays up");
-            _plainJoin = cat.CreateEntry("plain_name_on_joins", true, "plain name on joins", "keeps the name plain while joining and while other players join");
+            _text = cat.Add("name", "", "name", "shown name, empty uses the steam name");
+            _animated = cat.Add("animated_name", false, "animated name", "animates the name");
+            _animation = cat.Add("animation", 0, "animation", "0 typing, 1 open from middle");
+            _step = cat.Add("letter_every", 0.18f, "letter every", "seconds per animation step");
+            _hold = cat.Add("hold_whole_word", 2.5f, "hold whole word", "seconds the whole name stays up");
+            _plainJoin = cat.Add("plain_name_on_joins", true, "plain name on joins", "keeps the name plain while joining and while other players join");
         }
 
         bool Active

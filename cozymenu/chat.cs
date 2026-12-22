@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
+using Cozy;
 using HarmonyLib;
-using Il2Cpp;
-using MelonLoader;
 using UnityEngine;
 
 namespace CozyMenu
@@ -24,7 +23,7 @@ namespace CozyMenu
         static readonly List<IntPtr> Dead = new List<IntPtr>();
         float _next;
 
-        public LiveChat(HarmonyLib.Harmony harmony, MelonLogger.Instance log)
+        public LiveChat(HarmonyLib.Harmony harmony, Log log)
         {
             var display = AccessTools.Method(typeof(ChatManager), "DisplayMessage");
             if (display == null)

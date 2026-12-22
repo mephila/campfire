@@ -9,10 +9,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Reference Include="AsmResolver"><HintPath>$(MlDir)/AsmResolver.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="AsmResolver.DotNet"><HintPath>$(MlDir)/AsmResolver.DotNet.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="AsmResolver.PE"><HintPath>$(MlDir)/AsmResolver.PE.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="AsmResolver.PE.File"><HintPath>$(MlDir)/AsmResolver.PE.File.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="AsmResolver"><HintPath>$(CoreDir)/AsmResolver.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="AsmResolver.DotNet"><HintPath>$(CoreDir)/AsmResolver.DotNet.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="AsmResolver.PE"><HintPath>$(CoreDir)/AsmResolver.PE.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="AsmResolver.PE.File"><HintPath>$(CoreDir)/AsmResolver.PE.File.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 
 </Project>
