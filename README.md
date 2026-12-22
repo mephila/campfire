@@ -10,7 +10,7 @@ melonloader and bepinex 6 mods for the cozy campfire club demo.
 | [cozymenu](cozymenu) | F6 menu: player size and animated name |
 
 
-pick one loader, melonloader or bepinex. they literally both work exactly the same but just pick one dude.
+pick one loader, melonloader or bepinex. they literally both work exactly the same but just pick one, dude.
 
 ### melonloader 0.7
 
